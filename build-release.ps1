@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$projectPath = Join-Path $PSScriptRoot "src\VectorInspector\VectorInspector.csproj"
+$projectPath = Join-Path $PSScriptRoot "src\TransformInspector\TransformInspector.csproj"
 $publishPath = Join-Path $PSScriptRoot "publish"
 
 dotnet publish $projectPath `

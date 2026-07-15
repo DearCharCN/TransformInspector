@@ -14,6 +14,7 @@ publish/
 
 # Runtime-generated local configuration
 VectorInspector.config.json
+TransformInspector.config.json
 *.config.json.tmp
 
 # Logs and temporary files

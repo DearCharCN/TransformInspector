@@ -1,19 +1,32 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Windows.Media.Media3D;
-using VectorInspector.Models;
+using TransformInspector.Models;
 
-namespace VectorInspector;
+namespace TransformInspector;
 
-public sealed class DisplayStrategyViewModel : INotifyPropertyChanged
+public readonly record struct RotationDisplayValues(
+    double AxisX,
+    double AxisY,
+    double AxisZ,
+    double QuaternionX,
+    double QuaternionY,
+    double QuaternionZ,
+    double QuaternionW,
+    double AngleDegrees,
+    double AngleRadians,
+    double EulerX,
+    double EulerY,
+    double EulerZ);
+
+public sealed class RotationDisplayStrategyViewModel : INotifyPropertyChanged
 {
-    private readonly DisplayStrategyConfig _model;
-    private Vector3D _direction = new(1, 0, 0);
+    private readonly RotationDisplayStrategyConfig _model;
+    private RotationDisplayValues _values;
     private string _preview = string.Empty;
     private string _title = string.Empty;
 
-    public DisplayStrategyViewModel(DisplayStrategyConfig model)
+    public RotationDisplayStrategyViewModel(RotationDisplayStrategyConfig model)
     {
         _model = model;
         RefreshPreview();
@@ -23,7 +36,7 @@ public sealed class DisplayStrategyViewModel : INotifyPropertyChanged
 
     public event EventHandler? StrategyChanged;
 
-    public DisplayStrategyConfig Model => _model;
+    public RotationDisplayStrategyConfig Model => _model;
 
     public string Title
     {
@@ -70,54 +83,37 @@ public sealed class DisplayStrategyViewModel : INotifyPropertyChanged
         }
     }
 
-    public double VectorLength
-    {
-        get => _model.VectorLength;
-        set
-        {
-            if (!double.IsFinite(value) || value < 0.0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), "向量长度必须是大于或等于 0 的有限数值。");
-            }
-
-            if (_model.VectorLength.Equals(value))
-            {
-                return;
-            }
-
-            _model.VectorLength = value;
-            OnPropertyChanged();
-            RefreshPreview();
-            StrategyChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
     public string Preview
     {
         get => _preview;
         private set => SetField(ref _preview, value);
     }
 
-    public void SetDirection(Vector3D direction)
+    public void SetValues(RotationDisplayValues values)
     {
-        _direction = direction;
+        _values = values;
         RefreshPreview();
     }
 
     private void RefreshPreview()
     {
-        Vector3D scaled = _direction * _model.VectorLength;
-        string x = FormatComponent(scaled.X);
-        string y = FormatComponent(scaled.Y);
-        string z = FormatComponent(scaled.Z);
-
-        Preview = (_model.Template ?? string.Empty)
-            .Replace("{x}", x, StringComparison.Ordinal)
-            .Replace("{y}", y, StringComparison.Ordinal)
-            .Replace("{z}", z, StringComparison.Ordinal);
+        string result = _model.Template ?? string.Empty;
+        result = result.Replace("{ax}", Format(_values.AxisX), StringComparison.Ordinal);
+        result = result.Replace("{ay}", Format(_values.AxisY), StringComparison.Ordinal);
+        result = result.Replace("{az}", Format(_values.AxisZ), StringComparison.Ordinal);
+        result = result.Replace("{qx}", Format(_values.QuaternionX), StringComparison.Ordinal);
+        result = result.Replace("{qy}", Format(_values.QuaternionY), StringComparison.Ordinal);
+        result = result.Replace("{qz}", Format(_values.QuaternionZ), StringComparison.Ordinal);
+        result = result.Replace("{qw}", Format(_values.QuaternionW), StringComparison.Ordinal);
+        result = result.Replace("{ag}", Format(_values.AngleDegrees), StringComparison.Ordinal);
+        result = result.Replace("{rdi}", Format(_values.AngleRadians), StringComparison.Ordinal);
+        result = result.Replace("{ex}", Format(_values.EulerX), StringComparison.Ordinal);
+        result = result.Replace("{ey}", Format(_values.EulerY), StringComparison.Ordinal);
+        result = result.Replace("{ez}", Format(_values.EulerZ), StringComparison.Ordinal);
+        Preview = result;
     }
 
-    private string FormatComponent(double value)
+    private string Format(double value)
     {
         string formatted = value.ToString($"F{_model.DecimalPlaces}", CultureInfo.InvariantCulture);
         if (formatted.StartsWith('-') &&

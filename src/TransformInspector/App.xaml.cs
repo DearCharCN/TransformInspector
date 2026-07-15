@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace VectorInspector;
+namespace TransformInspector;
 
 public partial class App : Application
 {

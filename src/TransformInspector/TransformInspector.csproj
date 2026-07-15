@@ -6,8 +6,8 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>VectorInspector</AssemblyName>
-    <RootNamespace>VectorInspector</RootNamespace>
+    <AssemblyName>TransformInspector</AssemblyName>
+    <RootNamespace>TransformInspector</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon />
     <Platforms>AnyCPU;x64</Platforms>

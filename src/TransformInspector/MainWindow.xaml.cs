@@ -7,11 +7,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
-using VectorInspector.Models;
-using VectorInspector.Rendering;
-using VectorInspector.Services;
+using TransformInspector.Models;
+using TransformInspector.Rendering;
+using TransformInspector.Services;
 
-namespace VectorInspector;
+namespace TransformInspector;
 
 public partial class MainWindow : Window
 {
@@ -48,6 +48,7 @@ public partial class MainWindow : Window
             Interval = TimeSpan.FromMilliseconds(450)
         };
         _saveTimer.Tick += SaveTimer_Tick;
+        InitializeRotationFeature();
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -68,6 +69,8 @@ public partial class MainWindow : Window
             AddStrategyViewModel(strategyConfig);
         }
 
+        LoadRotationFeature();
+
         UpdateStrategyTitles();
         CoordinateSystemComboBox.SelectedIndex = _config.CoordinateSystem == CoordinateSystemNames.LeftHanded ? 1 : 0;
         GlobalVectorLengthTextBox.Text = FormatEditableNumber(_config.VectorLength);
@@ -76,7 +79,7 @@ public partial class MainWindow : Window
 
         UpdateSceneScale();
         BuildStaticScene();
-        UpdateVectorModel();
+        RefreshViewportMode();
         UpdateAllValues();
         UpdateCoordinateBadge();
         UpdateEmptyStrategyMessage();
@@ -103,6 +106,7 @@ public partial class MainWindow : Window
 
         _saveTimer.Stop();
         StoreDirectionInConfig();
+        StoreRotationInConfig();
         if (!_configService.TrySave(_config, out string? error) && !string.IsNullOrWhiteSpace(error))
         {
             MessageBox.Show(
@@ -125,9 +129,12 @@ public partial class MainWindow : Window
             ? CoordinateSystemNames.LeftHanded
             : CoordinateSystemNames.RightHanded;
 
-        BuildStaticScene();
-        UpdateVectorModel();
-        UpdateCoordinateBadge();
+        if (!IsRotationMode)
+        {
+            BuildStaticScene();
+            UpdateVectorModel();
+            UpdateCoordinateBadge();
+        }
         ScheduleSave();
         Dispatcher.BeginInvoke(UpdateAxisLabels, DispatcherPriority.Render);
     }
@@ -280,7 +287,11 @@ public partial class MainWindow : Window
         ViewportHost.Focus();
         _previousMousePosition = e.GetPosition(ViewportHost);
 
-        if (_isVectorHandleHovered)
+        if (IsRotationMode && _hoveredRotationHandle != RotationHandleKind.None)
+        {
+            BeginRotationHandleDrag();
+        }
+        else if (!IsRotationMode && _isVectorHandleHovered)
         {
             _isVectorDragging = true;
             ViewportHost.Cursor = Cursors.Hand;
@@ -290,6 +301,8 @@ public partial class MainWindow : Window
             _isCameraDragging = true;
             _isVectorHandleHovered = false;
             VectorHandleVisual.Content = null;
+            _hoveredRotationHandle = RotationHandleKind.None;
+            RotationHandleVisual.Content = null;
             ViewportHost.Cursor = Cursors.SizeAll;
         }
 
@@ -300,9 +313,25 @@ public partial class MainWindow : Window
     private void ViewportHost_MouseMove(object sender, MouseEventArgs e)
     {
         Point currentPosition = e.GetPosition(ViewportHost);
-        if (!_isCameraDragging && !_isVectorDragging)
+        if (_isRotationCreating)
         {
-            UpdateVectorHandleHover(currentPosition);
+            UpdateRotationCreation(currentPosition);
+            _previousMousePosition = currentPosition;
+            e.Handled = true;
+            return;
+        }
+
+        if (!_isCameraDragging && !_isVectorDragging &&
+            _draggedRotationHandle == RotationHandleKind.None)
+        {
+            if (IsRotationMode)
+            {
+                UpdateRotationHandleHover(currentPosition);
+            }
+            else
+            {
+                UpdateVectorHandleHover(currentPosition);
+            }
             return;
         }
 
@@ -318,6 +347,10 @@ public partial class MainWindow : Window
         {
             RotateDirectionFromPointer(_previousMousePosition, currentPosition);
         }
+        else if (_draggedRotationHandle != RotationHandleKind.None)
+        {
+            RotateRotationHandleFromPointer(_previousMousePosition, currentPosition);
+        }
 
         _previousMousePosition = currentPosition;
         e.Handled = true;
@@ -325,21 +358,32 @@ public partial class MainWindow : Window
 
     private void ViewportHost_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_isRotationCreating)
+        {
+            return;
+        }
+
         EndViewportDrag();
         e.Handled = true;
     }
 
-    private void ViewportHost_LostMouseCapture(object sender, MouseEventArgs e) => EndViewportDrag();
+    private void ViewportHost_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        _isRotationCreating = false;
+        EndViewportDrag();
+    }
 
     private void ViewportHost_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_isVectorDragging || _isCameraDragging)
+        if (_isVectorDragging || _isCameraDragging || IsRotationInteractionActive)
         {
             return;
         }
 
         _isVectorHandleHovered = false;
         VectorHandleVisual.Content = null;
+        _hoveredRotationHandle = RotationHandleKind.None;
+        RotationHandleVisual.Content = null;
         ViewportHost.Cursor = Cursors.Arrow;
     }
 
@@ -351,13 +395,21 @@ public partial class MainWindow : Window
         }
 
         UpdateAxisLabels();
-        UpdateVectorHandleModel();
+        if (IsRotationMode)
+        {
+            UpdateRotationHandleModel();
+        }
+        else
+        {
+            UpdateVectorHandleModel();
+        }
     }
 
     private void EndViewportDrag()
     {
         _isCameraDragging = false;
         _isVectorDragging = false;
+        _draggedRotationHandle = RotationHandleKind.None;
         if (Mouse.Captured == ViewportHost)
         {
             ViewportHost.ReleaseMouseCapture();
@@ -365,12 +417,21 @@ public partial class MainWindow : Window
 
         if (ViewportHost.IsMouseOver)
         {
-            UpdateVectorHandleHover(Mouse.GetPosition(ViewportHost));
+            if (IsRotationMode)
+            {
+                UpdateRotationHandleHover(Mouse.GetPosition(ViewportHost));
+            }
+            else
+            {
+                UpdateVectorHandleHover(Mouse.GetPosition(ViewportHost));
+            }
         }
         else
         {
             _isVectorHandleHovered = false;
             VectorHandleVisual.Content = null;
+            _hoveredRotationHandle = RotationHandleKind.None;
+            RotationHandleVisual.Content = null;
             ViewportHost.Cursor = Cursors.Arrow;
         }
     }
@@ -434,7 +495,7 @@ public partial class MainWindow : Window
 
     private void UpdateSceneScale()
     {
-        double safeLength = Math.Min(_config.VectorLength, 1e100);
+        double safeLength = IsRotationMode ? 1.0 : Math.Min(_config.VectorLength, 1e100);
         _axisLength = Math.Max(2.25, safeLength * 1.18);
         UpdateCameraRadiusForContent();
     }
@@ -454,7 +515,7 @@ public partial class MainWindow : Window
             verticalHalfFieldOfView,
             horizontalHalfFieldOfView);
 
-        double safeLength = Math.Min(_config.VectorLength, 1e100);
+        double safeLength = IsRotationMode ? _axisLength : Math.Min(_config.VectorLength, 1e100);
         double contentRadius = Math.Max(
             _axisLength * 1.12,
             safeLength * 1.12);
@@ -549,6 +610,13 @@ public partial class MainWindow : Window
 
     private void UpdateVectorModel()
     {
+        if (IsRotationMode)
+        {
+            VectorVisual.Content = null;
+            VectorHandleVisual.Content = null;
+            return;
+        }
+
         Vector3D vector = _direction * _config.VectorLength;
         Vector3D worldVector = LogicalToWorld(vector);
         if (worldVector.LengthSquared < 1e-20)
@@ -707,12 +775,12 @@ public partial class MainWindow : Window
     }
 
     private Vector3D LogicalToWorld(Vector3D logical) =>
-        _config.CoordinateSystem == CoordinateSystemNames.LeftHanded
+        ActiveCoordinateSystem == CoordinateSystemNames.LeftHanded
             ? new Vector3D(logical.X, logical.Y, -logical.Z)
             : logical;
 
     private Vector3D WorldToLogical(Vector3D world) =>
-        _config.CoordinateSystem == CoordinateSystemNames.LeftHanded
+        ActiveCoordinateSystem == CoordinateSystemNames.LeftHanded
             ? new Vector3D(world.X, world.Y, -world.Z)
             : world;
 
@@ -740,7 +808,7 @@ public partial class MainWindow : Window
             : Visibility.Collapsed;
 
     private void UpdateCoordinateBadge() =>
-        CoordinateBadge.Text = _config.CoordinateSystem == CoordinateSystemNames.LeftHanded
+        CoordinateBadge.Text = ActiveCoordinateSystem == CoordinateSystemNames.LeftHanded
             ? "左手坐标系"
             : "右手坐标系";
 
@@ -766,6 +834,7 @@ public partial class MainWindow : Window
     {
         _saveTimer.Stop();
         StoreDirectionInConfig();
+        StoreRotationInConfig();
 
         if (_configService.TrySave(_config, out string? error))
         {

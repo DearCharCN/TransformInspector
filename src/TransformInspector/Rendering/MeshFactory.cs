@@ -1,7 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 
-namespace VectorInspector.Rendering;
+namespace TransformInspector.Rendering;
 
 public static class MeshFactory
 {
@@ -158,6 +158,26 @@ public static class MeshFactory
                 AddTriangle(mesh, current, nextRow, current + 1);
                 AddTriangle(mesh, current + 1, nextRow, nextRow + 1);
             }
+        }
+
+        return CreateModel(mesh, color);
+    }
+
+    public static GeometryModel3D CreateTriangleFan(
+        Point3D center,
+        IReadOnlyList<Point3D> rimPoints,
+        Color color)
+    {
+        var mesh = new MeshGeometry3D();
+        mesh.Positions.Add(center);
+        foreach (Point3D point in rimPoints)
+        {
+            mesh.Positions.Add(point);
+        }
+
+        for (int index = 0; index < rimPoints.Count - 1; index++)
+        {
+            AddTriangle(mesh, 0, index + 1, index + 2);
         }
 
         return CreateModel(mesh, color);
