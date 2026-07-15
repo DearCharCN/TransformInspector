@@ -16,6 +16,8 @@ namespace TransformInspector;
 
 public partial class MainWindow : Window
 {
+    private const double EndpointHitRadius = 22.0;
+
     private static readonly Color XAxisColor = Color.FromRgb(229, 72, 77);
     private static readonly Color YAxisColor = Color.FromRgb(47, 158, 100);
     private static readonly Color ZAxisColor = Color.FromRgb(57, 115, 230);
@@ -519,9 +521,9 @@ public partial class MainWindow : Window
             ? width / height
             : 16.0 / 10.0;
 
-        double verticalHalfFieldOfView = SceneCamera.FieldOfView * Math.PI / 360.0;
-        double horizontalHalfFieldOfView = Math.Atan(
-            Math.Tan(verticalHalfFieldOfView) * aspectRatio);
+        double horizontalHalfFieldOfView = SceneCamera.FieldOfView * Math.PI / 360.0;
+        double verticalHalfFieldOfView = Math.Atan(
+            Math.Tan(horizontalHalfFieldOfView) / aspectRatio);
         double limitingHalfFieldOfView = Math.Min(
             verticalHalfFieldOfView,
             horizontalHalfFieldOfView);
@@ -824,7 +826,7 @@ public partial class MainWindow : Window
         }
 
         Vector offset = pointer - endpoint;
-        _isVectorHandleHovered = offset.Length <= 18.0;
+        _isVectorHandleHovered = offset.Length <= EndpointHitRadius;
         ViewportHost.Cursor = _isVectorHandleHovered ? Cursors.Hand : Cursors.SizeAll;
         UpdateVectorHandleModel();
     }
@@ -889,8 +891,9 @@ public partial class MainWindow : Window
             return false;
         }
 
-        double halfVerticalField = Math.Tan(SceneCamera.FieldOfView * Math.PI / 360.0);
-        double halfHorizontalField = halfVerticalField * width / height;
+        // WPF defines PerspectiveCamera.FieldOfView as the horizontal field of view.
+        double halfHorizontalField = Math.Tan(SceneCamera.FieldOfView * Math.PI / 360.0);
+        double halfVerticalField = halfHorizontalField * height / width;
         double normalizedX = Vector3D.DotProduct(relative, right) / (depth * halfHorizontalField);
         double normalizedY = Vector3D.DotProduct(relative, up) / (depth * halfVerticalField);
 

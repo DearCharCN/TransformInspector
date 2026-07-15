@@ -584,7 +584,7 @@ public partial class MainWindow
     private void UpdateRotationHandleHover(Point pointer)
     {
         RotationHandleKind nearestHandle = RotationHandleKind.None;
-        double nearestDistance = 18.0;
+        double nearestDistance = EndpointHitRadius;
 
         foreach (RotationHandleKind handle in new[]
                  {
