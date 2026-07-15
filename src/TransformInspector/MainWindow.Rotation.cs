@@ -354,7 +354,7 @@ public partial class MainWindow
     {
         for (int index = 0; index < _rotationStrategies.Count; index++)
         {
-            _rotationStrategies[index].Title = $"显示策略 {index + 1}";
+            _rotationStrategies[index].Title = $"文本 {index + 1}";
         }
     }
 
@@ -653,7 +653,7 @@ public partial class MainWindow
         }
         else
         {
-            ScheduleEndpointEditorHide();
+            HandleEndpointEditorPointerDeparture(pointer);
         }
         ViewportHost.Cursor = nearestHandle == RotationHandleKind.None ? Cursors.SizeAll : Cursors.Hand;
         UpdateRotationHandleModel();

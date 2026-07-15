@@ -47,6 +47,8 @@ public partial class MainWindow : Window
     private bool _isSynchronizingVectorInputs;
     private bool _isEndpointEditorPointerOver;
     private EndpointEditorTarget _endpointEditorTarget;
+    private Point _endpointEditorAnchor;
+    private double _endpointEditorDistanceToPanel = double.PositiveInfinity;
     private Point _previousMousePosition;
     private double _cameraYaw = 0.69;
     private double _cameraPitch = 0.43;
@@ -65,12 +67,12 @@ public partial class MainWindow : Window
         _saveTimer.Tick += SaveTimer_Tick;
         _endpointEditorHideTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(420)
+            Interval = TimeSpan.FromMilliseconds(360)
         };
         _endpointEditorHideTimer.Tick += (_, _) =>
         {
             _endpointEditorHideTimer.Stop();
-            if (!_isEndpointEditorPointerOver && !EndpointEditorPanel.IsKeyboardFocusWithin)
+            if (!_isEndpointEditorPointerOver)
             {
                 HideEndpointEditor();
             }
@@ -846,6 +848,8 @@ public partial class MainWindow : Window
         }
 
         _endpointEditorHideTimer.Stop();
+        _endpointEditorAnchor = endpoint;
+        _endpointEditorDistanceToPanel = double.PositiveInfinity;
         bool shouldPopulate =
             _endpointEditorTarget != target ||
             EndpointEditorPanel.Visibility != Visibility.Visible;
@@ -886,17 +890,151 @@ public partial class MainWindow : Window
         _ => new Vector3D()
     };
 
-    private void ScheduleEndpointEditorHide()
+    private void HandleEndpointEditorPointerDeparture(Point pointer)
     {
-        if (_endpointEditorTarget == EndpointEditorTarget.None ||
-            _isEndpointEditorPointerOver ||
-            EndpointEditorPanel.IsKeyboardFocusWithin)
+        if (_endpointEditorTarget == EndpointEditorTarget.None || _isEndpointEditorPointerOver)
         {
             return;
         }
 
-        _endpointEditorHideTimer.Stop();
-        _endpointEditorHideTimer.Start();
+        if (!IsPointerInsideEndpointEditorBridge(pointer))
+        {
+            HideEndpointEditor();
+            return;
+        }
+
+        double distanceToPanel = GetDistanceToEndpointEditor(pointer);
+        if (distanceToPanel > _endpointEditorDistanceToPanel + 0.75)
+        {
+            HideEndpointEditor();
+            return;
+        }
+
+        if (!_endpointEditorHideTimer.IsEnabled ||
+            distanceToPanel < _endpointEditorDistanceToPanel - 0.1)
+        {
+            _endpointEditorHideTimer.Stop();
+            _endpointEditorHideTimer.Start();
+        }
+        _endpointEditorDistanceToPanel = distanceToPanel;
+    }
+
+    private bool IsPointerInsideEndpointEditorBridge(Point pointer)
+    {
+        if (EndpointEditorPanel.Visibility != Visibility.Visible)
+        {
+            return false;
+        }
+
+        double left = Canvas.GetLeft(EndpointEditorPanel);
+        double top = Canvas.GetTop(EndpointEditorPanel);
+        double width = Math.Max(EndpointEditorPanel.ActualWidth, EndpointEditorPanel.DesiredSize.Width);
+        double height = Math.Max(EndpointEditorPanel.ActualHeight, EndpointEditorPanel.DesiredSize.Height);
+        if (!double.IsFinite(left) || !double.IsFinite(top) || width <= 0.0 || height <= 0.0)
+        {
+            return false;
+        }
+
+        var panelBounds = new Rect(left, top, width, height);
+        if (panelBounds.Contains(pointer))
+        {
+            return true;
+        }
+
+        Point topLeft = panelBounds.TopLeft;
+        Point topRight = panelBounds.TopRight;
+        Point bottomLeft = panelBounds.BottomLeft;
+        Point bottomRight = panelBounds.BottomRight;
+        (Point Start, Point End)[] edges =
+        [
+            (topLeft, bottomLeft),
+            (topRight, bottomRight),
+            (topLeft, topRight),
+            (bottomLeft, bottomRight)
+        ];
+
+        (Point Start, Point End) nearestEdge = edges[0];
+        double nearestDistance = double.PositiveInfinity;
+        foreach ((Point start, Point end) in edges)
+        {
+            double distance = DistanceToLineSegment(_endpointEditorAnchor, start, end);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearestEdge = (start, end);
+            }
+        }
+
+        Vector edgeDirection = nearestEdge.End - nearestEdge.Start;
+        if (edgeDirection.LengthSquared > 1e-12)
+        {
+            edgeDirection.Normalize();
+            nearestEdge.Start -= edgeDirection * 6.0;
+            nearestEdge.End += edgeDirection * 6.0;
+        }
+
+        return IsPointInsideTriangle(
+            pointer,
+            _endpointEditorAnchor,
+            nearestEdge.Start,
+            nearestEdge.End);
+    }
+
+    private static double DistanceToLineSegment(Point point, Point start, Point end)
+    {
+        Vector segment = end - start;
+        if (segment.LengthSquared < 1e-12)
+        {
+            return (point - start).Length;
+        }
+
+        double position = Math.Clamp(
+            Vector.Multiply(point - start, segment) / segment.LengthSquared,
+            0.0,
+            1.0);
+        Point closest = start + segment * position;
+        return (point - closest).Length;
+    }
+
+    private double GetDistanceToEndpointEditor(Point pointer)
+    {
+        double left = Canvas.GetLeft(EndpointEditorPanel);
+        double top = Canvas.GetTop(EndpointEditorPanel);
+        double width = Math.Max(EndpointEditorPanel.ActualWidth, EndpointEditorPanel.DesiredSize.Width);
+        double height = Math.Max(EndpointEditorPanel.ActualHeight, EndpointEditorPanel.DesiredSize.Height);
+        if (!double.IsFinite(left) || !double.IsFinite(top) || width <= 0.0 || height <= 0.0)
+        {
+            return double.PositiveInfinity;
+        }
+
+        var bounds = new Rect(left, top, width, height);
+        double horizontalDistance = pointer.X < bounds.Left
+            ? bounds.Left - pointer.X
+            : pointer.X > bounds.Right
+                ? pointer.X - bounds.Right
+                : 0.0;
+        double verticalDistance = pointer.Y < bounds.Top
+            ? bounds.Top - pointer.Y
+            : pointer.Y > bounds.Bottom
+                ? pointer.Y - bounds.Bottom
+                : 0.0;
+        return Math.Sqrt(
+            horizontalDistance * horizontalDistance +
+            verticalDistance * verticalDistance);
+    }
+
+    private static bool IsPointInsideTriangle(Point point, Point first, Point second, Point third)
+    {
+        static double Cross(Point pointToTest, Point edgeStart, Point edgeEnd) =>
+            (pointToTest.X - edgeEnd.X) * (edgeStart.Y - edgeEnd.Y) -
+            (edgeStart.X - edgeEnd.X) * (pointToTest.Y - edgeEnd.Y);
+
+        double firstSign = Cross(point, first, second);
+        double secondSign = Cross(point, second, third);
+        double thirdSign = Cross(point, third, first);
+        bool hasNegative = firstSign < -1.0 || secondSign < -1.0 || thirdSign < -1.0;
+        bool hasPositive = firstSign > 1.0 || secondSign > 1.0 || thirdSign > 1.0;
+        return !(hasNegative && hasPositive);
     }
 
     private void HideEndpointEditor()
@@ -905,6 +1043,7 @@ public partial class MainWindow : Window
         EndpointEditorPanel.Visibility = Visibility.Collapsed;
         _endpointEditorTarget = EndpointEditorTarget.None;
         _isEndpointEditorPointerOver = false;
+        _endpointEditorDistanceToPanel = double.PositiveInfinity;
         SetEndpointEditorInputValidity(EndpointEditorXTextBox, true);
         SetEndpointEditorInputValidity(EndpointEditorYTextBox, true);
         SetEndpointEditorInputValidity(EndpointEditorZTextBox, true);
@@ -1023,22 +1162,11 @@ public partial class MainWindow : Window
     private void EndpointEditorPanel_MouseLeave(object sender, MouseEventArgs e)
     {
         _isEndpointEditorPointerOver = false;
-        ScheduleEndpointEditorHide();
+        HideEndpointEditor();
     }
 
     private void EndpointEditorPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
         e.Handled = true;
-
-    private void EndpointEditorPanel_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-        {
-            if (!EndpointEditorPanel.IsKeyboardFocusWithin && !_isEndpointEditorPointerOver)
-            {
-                ScheduleEndpointEditorHide();
-            }
-        }));
-    }
 
     private void EndpointEditorTextBox_KeyDown(object sender, KeyEventArgs e)
     {
@@ -1172,7 +1300,7 @@ public partial class MainWindow : Window
         if (!TryGetVectorEndpointScreen(out Point endpoint))
         {
             _isVectorHandleHovered = false;
-            ScheduleEndpointEditorHide();
+            HideEndpointEditor();
             VectorHandleVisual.Content = null;
             ViewportHost.Cursor = Cursors.SizeAll;
             return;
@@ -1186,7 +1314,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            ScheduleEndpointEditorHide();
+            HandleEndpointEditorPointerDeparture(pointer);
         }
         ViewportHost.Cursor = _isVectorHandleHovered ? Cursors.Hand : Cursors.SizeAll;
         UpdateVectorHandleModel();
@@ -1359,7 +1487,7 @@ public partial class MainWindow : Window
     {
         for (int index = 0; index < _strategies.Count; index++)
         {
-            _strategies[index].Title = $"显示策略 {index + 1}";
+            _strategies[index].Title = $"文本 {index + 1}";
         }
     }
 

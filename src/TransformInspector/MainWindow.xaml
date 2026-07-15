@@ -581,7 +581,7 @@
 
                         <DockPanel Margin="2,2,2,9">
                             <StackPanel>
-                                <TextBlock Text="显示策略" FontWeight="SemiBold" FontSize="15" />
+                                <TextBlock Text="文本" FontWeight="SemiBold" FontSize="15" />
                                 <Expander Header="模板占位符说明"
                                           Style="{StaticResource DescriptionExpanderStyle}">
                                     <TextBlock Text="{}{x}：X 分量&#x0a;{y}：Y 分量&#x0a;{z}：Z 分量"
@@ -592,7 +592,7 @@
                             </StackPanel>
                             <Button DockPanel.Dock="Right"
                                     Style="{StaticResource AddIconButtonStyle}"
-                                    ToolTip="新增显示策略"
+                                    ToolTip="新增文本"
                                     Click="AddStrategyButton_Click">
                                 <Path Width="12"
                                       Height="12"
@@ -614,7 +614,7 @@
                                                 <Button DockPanel.Dock="Right"
                                                         Style="{StaticResource RemoveIconButtonStyle}"
                                                         Tag="{Binding}"
-                                                        ToolTip="删除此显示策略"
+                                                        ToolTip="删除此文本"
                                                         Click="RemoveStrategyButton_Click">
                                                     <Path Width="12"
                                                           Height="12"
@@ -687,7 +687,7 @@
 
                         <TextBlock x:Name="EmptyStrategiesText"
                                    Margin="4,2,4,14"
-                                   Text="暂无显示策略，点击 + 创建。"
+                                   Text="暂无文本，点击 + 创建。"
                                    Foreground="{StaticResource MutedTextBrush}"
                                    Visibility="Collapsed" />
                     </StackPanel>
@@ -869,7 +869,7 @@
 
                                 <DockPanel Margin="2,2,2,9">
                                     <StackPanel>
-                                        <TextBlock Text="显示策略" FontWeight="SemiBold" FontSize="15" />
+                                        <TextBlock Text="文本" FontWeight="SemiBold" FontSize="15" />
                                         <Expander Header="模板占位符说明"
                                                   Style="{StaticResource DescriptionExpanderStyle}">
                                             <TextBlock Text="{}{ax}/{ay}/{az}：旋转轴 X/Y/Z&#x0a;{qx}/{qy}/{qz}/{qw}：四元数 X/Y/Z/W&#x0a;{ag}：角度（度）&#x0a;{rdi}：弧度&#x0a;{ex}/{ey}/{ez}：欧拉角 X/Y/Z"
@@ -880,7 +880,7 @@
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right"
                                             Style="{StaticResource AddIconButtonStyle}"
-                                            ToolTip="新增旋转显示策略"
+                                            ToolTip="新增文本"
                                             Click="AddRotationStrategyButton_Click">
                                         <Path Width="12" Height="12" Data="M 1,6 L 11,6 M 6,1 L 6,11" Stroke="#FFFFFF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                     </Button>
@@ -896,7 +896,7 @@
                                                         <Button DockPanel.Dock="Right"
                                                                 Style="{StaticResource RemoveIconButtonStyle}"
                                                                 Tag="{Binding}"
-                                                                ToolTip="删除此显示策略"
+                                                                ToolTip="删除此文本"
                                                                 Click="RemoveRotationStrategyButton_Click">
                                                             <Path Width="12" Height="12" Data="M 1,6 L 11,6" Stroke="#D54B50" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                                         </Button>
@@ -937,7 +937,7 @@
 
                                 <TextBlock x:Name="RotationEmptyStrategiesText"
                                            Margin="4,2,4,14"
-                                           Text="暂无旋转显示策略，点击 + 创建。"
+                                           Text="暂无文本，点击 + 创建。"
                                            Foreground="{StaticResource MutedTextBrush}"
                                            Visibility="Collapsed" />
                             </StackPanel>
@@ -1042,15 +1042,14 @@
                     <Border x:Name="EndpointEditorPanel"
                             MinWidth="254"
                             Padding="10"
-                            Background="#F7F9FC"
+                            Background="#E6F7F9FC"
                             BorderBrush="#B8C2D1"
                             BorderThickness="1"
                             CornerRadius="7"
                             Visibility="Collapsed"
                             MouseEnter="EndpointEditorPanel_MouseEnter"
                             MouseLeave="EndpointEditorPanel_MouseLeave"
-                            MouseLeftButtonDown="EndpointEditorPanel_MouseLeftButtonDown"
-                            LostKeyboardFocus="EndpointEditorPanel_LostKeyboardFocus">
+                            MouseLeftButtonDown="EndpointEditorPanel_MouseLeftButtonDown">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="14" Opacity="0.24" ShadowDepth="3" Color="#050A14" />
                         </Border.Effect>
