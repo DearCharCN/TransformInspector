@@ -86,7 +86,7 @@ public sealed class ConfigService
 
     private static void Normalize(AppConfig config)
     {
-        config.SchemaVersion = 2;
+        config.SchemaVersion = 3;
         config.ActiveInspectorTab = config.ActiveInspectorTab == InspectorTabNames.Rotation
             ? InspectorTabNames.Rotation
             : InspectorTabNames.Vector;
@@ -99,6 +99,19 @@ public sealed class ConfigService
         config.RotationMatrixDisplayMode = config.RotationMatrixDisplayMode == MatrixDisplayModeNames.Columns
             ? MatrixDisplayModeNames.Columns
             : MatrixDisplayModeNames.Rows;
+
+        if (!double.IsFinite(config.CameraYawRadians))
+        {
+            config.CameraYawRadians = 0.69;
+        }
+        else
+        {
+            config.CameraYawRadians = Math.IEEERemainder(config.CameraYawRadians, Math.Tau);
+        }
+
+        config.CameraPitchRadians = double.IsFinite(config.CameraPitchRadians)
+            ? Math.Clamp(config.CameraPitchRadians, -1.45, 1.45)
+            : 0.43;
 
         if (!IsValidLength(config.VectorLength))
         {

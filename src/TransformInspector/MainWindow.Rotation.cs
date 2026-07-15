@@ -69,7 +69,7 @@ public partial class MainWindow
         _matrixCopyStatusTimer.Tick += (_, _) =>
         {
             _matrixCopyStatusTimer.Stop();
-            MatrixCopyStatusText.Visibility = Visibility.Collapsed;
+            MatrixCopyStatusText.Opacity = 0.0;
         };
     }
 
@@ -288,7 +288,7 @@ public partial class MainWindow
 
         CopyToClipboard(button.Content?.ToString() ?? string.Empty);
         MatrixCopyStatusText.Text = $"已复制 {button.Tag}";
-        MatrixCopyStatusText.Visibility = Visibility.Visible;
+        MatrixCopyStatusText.Opacity = 1.0;
         _matrixCopyStatusTimer.Stop();
         _matrixCopyStatusTimer.Start();
     }

@@ -322,6 +322,123 @@
             </Setter>
         </Style>
 
+        <Style x:Key="RotationSectionExpanderStyle" TargetType="Expander">
+            <Setter Property="IsExpanded" Value="True" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                            <ToggleButton x:Name="HeaderToggle"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          FontFamily="{TemplateBinding FontFamily}"
+                                          FontSize="{TemplateBinding FontSize}"
+                                          FontWeight="{TemplateBinding FontWeight}"
+                                          HorizontalContentAlignment="Stretch"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          Cursor="Hand"
+                                          Focusable="False"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="HeaderBackground"
+                                                Padding="0,4"
+                                                Background="Transparent"
+                                                CornerRadius="4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="14" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="Chevron"
+                                                      Width="6"
+                                                      Height="9"
+                                                      HorizontalAlignment="Left"
+                                                      VerticalAlignment="Center"
+                                                      Data="M 0,0 L 6,4.5 L 0,9 Z"
+                                                      Fill="#667085" />
+                                                <ContentPresenter Grid.Column="1"
+                                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                  VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderBackground" Property="Background" Value="#F6F7FA" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="Data" Value="M 0,0 L 9,0 L 4.5,6 Z" />
+                                                <Setter TargetName="Chevron" Property="Width" Value="9" />
+                                                <Setter TargetName="Chevron" Property="Height" Value="6" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite"
+                                              Margin="14,7,0,0"
+                                              ContentSource="Content"
+                                              Visibility="Collapsed" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DescriptionExpanderStyle"
+               TargetType="Expander"
+               BasedOn="{StaticResource RotationSectionExpanderStyle}">
+            <Setter Property="IsExpanded" Value="False" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+
+        <Style x:Key="OrientationGizmoButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#DDE6F7" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="ButtonRoot">
+                            <Ellipse x:Name="AxisCircle"
+                                     Fill="{TemplateBinding Background}"
+                                     Stroke="{TemplateBinding BorderBrush}"
+                                     StrokeThickness="{TemplateBinding BorderThickness}" />
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="AxisCircle" Property="Stroke" Value="#FFFFFF" />
+                                <Setter TargetName="AxisCircle" Property="StrokeThickness" Value="2.5" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonRoot" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="MatrixCellButtonStyle" TargetType="Button">
             <Setter Property="Height" Value="38" />
             <Setter Property="Margin" Value="2" />
@@ -432,7 +549,16 @@
                         </Border>
 
                         <DockPanel Margin="2,2,2,9">
-                            <TextBlock Text="显示策略" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="显示策略" FontWeight="SemiBold" FontSize="15" />
+                                <Expander Header="模板占位符说明"
+                                          Style="{StaticResource DescriptionExpanderStyle}">
+                                    <TextBlock Text="{}{x}：X 分量&#x0a;{y}：Y 分量&#x0a;{z}：Z 分量"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               FontSize="10"
+                                               TextWrapping="Wrap" />
+                                </Expander>
+                            </StackPanel>
                             <Button DockPanel.Dock="Right"
                                     Style="{StaticResource AddIconButtonStyle}"
                                     ToolTip="新增显示策略"
@@ -503,10 +629,19 @@
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="66" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBox Grid.Column="0"
-                                                         Style="{StaticResource ReadOnlyTextBoxStyle}"
-                                                         Text="{Binding Preview, Mode=OneWay}"
-                                                         HorizontalScrollBarVisibility="Auto" />
+                                                <Border Grid.Column="0"
+                                                        Height="34"
+                                                        Padding="9,5"
+                                                        Background="#F6F8FB"
+                                                        BorderBrush="#E2E6ED"
+                                                        BorderThickness="1"
+                                                        CornerRadius="4">
+                                                    <TextBlock Text="{Binding Preview, Mode=OneWay}"
+                                                               ToolTip="{Binding Preview}"
+                                                               VerticalAlignment="Center"
+                                                               TextWrapping="NoWrap"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Border>
                                                 <Button Grid.Column="1"
                                                         Margin="7,0,0,0"
                                                         Content="复制"
@@ -547,100 +682,117 @@
                                     <StackPanel>
                                         <TextBlock Text="旋转" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,12" />
 
-                                        <TextBlock Text="欧拉角（XYZ，角度）" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,7" />
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="EulerXTextBox" TextChanged="EulerComponentTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="EulerX" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="EulerYTextBox" TextChanged="EulerComponentTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="EulerY" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,12">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="EulerZTextBox" TextChanged="EulerComponentTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="EulerZ" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-
-                                        <Separator Background="#E8EBF0" Margin="0,0,0,12" />
-
-                                        <DockPanel Margin="0,0,0,7">
+                                        <Expander Header="欧拉角（XYZ，角度）"
+                                                  Style="{StaticResource RotationSectionExpanderStyle}">
                                             <StackPanel>
-                                                <TextBlock Text="轴角" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock x:Name="RotationAxisNormalizationHint"
-                                                           Text="旋转轴长度不为 1，建议归一化"
-                                                           Foreground="#D97706"
-                                                           FontSize="11"
-                                                           Margin="0,3,0,0"
-                                                           Visibility="Collapsed" />
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="EulerXTextBox" TextChanged="EulerComponentTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="EulerX" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="EulerYTextBox" TextChanged="EulerComponentTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="EulerY" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="EulerZTextBox" TextChanged="EulerComponentTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="EulerZ" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
                                             </StackPanel>
-                                            <Button x:Name="NormalizeAxisButton"
-                                                    DockPanel.Dock="Right"
-                                                    Height="30"
-                                                    Padding="10,2"
-                                                    Content="归一化"
-                                                    Style="{StaticResource PrimaryButtonStyle}"
-                                                    IsEnabled="False"
-                                                    ToolTip="将旋转轴的 X、Y、Z 归一化为长度 1"
-                                                    Click="NormalizeAxisButton_Click" />
-                                        </DockPanel>
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="AxisXTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisX" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="AxisYTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisY" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="AxisZTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisZ" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,12">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Angle" Foreground="#7A4EB0" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="AxisAngleTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" ToolTip="角度，单位为度" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisAngle" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
+                                        </Expander>
 
-                                        <Separator Background="#E8EBF0" Margin="0,0,0,12" />
+                                        <Separator Background="#E8EBF0" Margin="0,10" />
 
-                                        <TextBlock Text="四元数（只读）" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,7" />
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="QuaternionXTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionX" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="QuaternionYTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionY" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="QuaternionZTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionZ" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="W" Foreground="#7A4EB0" FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBox Grid.Column="1" x:Name="QuaternionWTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
-                                            <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionW" Click="CopyRotationValueButton_Click" />
-                                        </Grid>
+                                        <Expander Header="轴角"
+                                                  Style="{StaticResource RotationSectionExpanderStyle}">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock x:Name="RotationAxisNormalizationHint"
+                                                               Margin="0,0,12,0"
+                                                               Text="旋转轴长度不为 1，建议归一化"
+                                                               Foreground="#D97706"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="Collapsed" />
+                                                    <Button Grid.Column="1"
+                                                            x:Name="NormalizeAxisButton"
+                                                            MinWidth="76"
+                                                            Height="30"
+                                                            Padding="10,2"
+                                                            Content="归一化"
+                                                            Style="{StaticResource PrimaryButtonStyle}"
+                                                            IsEnabled="False"
+                                                            ToolTip="将旋转轴的 X、Y、Z 归一化为长度 1"
+                                                            Click="NormalizeAxisButton_Click" />
+                                                </Grid>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="AxisXTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisX" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="AxisYTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisY" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="AxisZTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisZ" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Angle" Foreground="#7A4EB0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="AxisAngleTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" ToolTip="角度，单位为度" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisAngle" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Expander>
+
+                                        <Separator Background="#E8EBF0" Margin="0,10" />
+
+                                        <Expander Header="四元数（只读）"
+                                                  Style="{StaticResource RotationSectionExpanderStyle}">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="QuaternionXTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionX" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="QuaternionYTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionY" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="QuaternionZTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionZ" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="W" Foreground="#7A4EB0" FontWeight="Bold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="QuaternionWTextBox" Style="{StaticResource ReadOnlyTextBoxStyle}" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="QuaternionW" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Expander>
                                     </StackPanel>
                                 </Border>
 
@@ -667,19 +819,27 @@
                                             <Button x:Name="Matrix21Button" Style="{StaticResource MatrixCellButtonStyle}" Tag="2,1" Click="MatrixCellButton_Click" />
                                             <Button x:Name="Matrix22Button" Style="{StaticResource MatrixCellButtonStyle}" Tag="2,2" Click="MatrixCellButton_Click" />
                                         </UniformGrid>
-                                        <TextBlock x:Name="MatrixCopyStatusText"
-                                                   Margin="2,7,0,0"
-                                                   Text="已复制"
-                                                   Foreground="#2F9E64"
-                                                   FontSize="11"
-                                                   Visibility="Collapsed" />
+                                        <Border Height="20" Margin="2,7,0,0">
+                                            <TextBlock x:Name="MatrixCopyStatusText"
+                                                       Text="已复制"
+                                                       Foreground="#2F9E64"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Opacity="0" />
+                                        </Border>
                                     </StackPanel>
                                 </Border>
 
                                 <DockPanel Margin="2,2,2,9">
                                     <StackPanel>
                                         <TextBlock Text="显示策略" FontWeight="SemiBold" FontSize="15" />
-                                        <TextBlock Text="支持轴角、四元数、弧度和欧拉角占位符" Foreground="{StaticResource MutedTextBrush}" FontSize="10" Margin="0,2,0,0" />
+                                        <Expander Header="模板占位符说明"
+                                                  Style="{StaticResource DescriptionExpanderStyle}">
+                                            <TextBlock Text="{}{ax}/{ay}/{az}：旋转轴 X/Y/Z&#x0a;{qx}/{qy}/{qz}/{qw}：四元数 X/Y/Z/W&#x0a;{ag}：角度（度）&#x0a;{rdi}：弧度&#x0a;{ex}/{ey}/{ez}：欧拉角 X/Y/Z"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap" />
+                                        </Expander>
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right"
                                             Style="{StaticResource AddIconButtonStyle}"
@@ -718,9 +878,18 @@
                                                     <TextBlock Text="转换结果" Foreground="{StaticResource MutedTextBrush}" FontSize="12" />
                                                     <Grid Margin="0,5,0,0">
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-                                                        <TextBox Style="{StaticResource ReadOnlyTextBoxStyle}"
-                                                                 Text="{Binding Preview, Mode=OneWay}"
-                                                                 HorizontalScrollBarVisibility="Auto" />
+                                                        <Border Height="34"
+                                                                Padding="9,5"
+                                                                Background="#F6F8FB"
+                                                                BorderBrush="#E2E6ED"
+                                                                BorderThickness="1"
+                                                                CornerRadius="4">
+                                                            <TextBlock Text="{Binding Preview, Mode=OneWay}"
+                                                                       ToolTip="{Binding Preview}"
+                                                                       VerticalAlignment="Center"
+                                                                       TextWrapping="NoWrap"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </Border>
                                                         <Button Grid.Column="1" Margin="7,0,0,0" Content="复制" Tag="{Binding}" Click="CopyRotationStrategyButton_Click" />
                                                     </Grid>
                                                 </StackPanel>
@@ -793,6 +962,44 @@
                         <TextBlock Text="Z" Foreground="#6FA3FF" FontWeight="Bold" FontSize="14" />
                     </Border>
                 </Canvas>
+
+                <Border Width="116"
+                        Height="116"
+                        Margin="16"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="#B8192436"
+                        BorderBrush="#40506A"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        ToolTip="点击轴端点快速切换视角">
+                    <Canvas x:Name="OrientationGizmoCanvas" Width="108" Height="108">
+                        <Line x:Name="GizmoXAxisLine" Stroke="#E5484D" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Line x:Name="GizmoYAxisLine" Stroke="#2F9E64" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Line x:Name="GizmoZAxisLine" Stroke="#3973E6" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+
+                        <Button Width="14"
+                                Height="14"
+                                Canvas.Left="47"
+                                Canvas.Top="47"
+                                Panel.ZIndex="5"
+                                Background="#F2F5FB"
+                                BorderBrush="#79879D"
+                                Content=""
+                                Tag="Default"
+                                ToolTip="恢复默认视角"
+                                Style="{StaticResource OrientationGizmoButtonStyle}"
+                                Click="OrientationGizmoButton_Click" />
+
+                        <Button x:Name="GizmoNegativeXButton" Width="15" Height="15" Background="#73393D" Content="" Tag="NegativeX" ToolTip="从 -X 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
+                        <Button x:Name="GizmoNegativeYButton" Width="15" Height="15" Background="#295D47" Content="" Tag="NegativeY" ToolTip="从 -Y 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
+                        <Button x:Name="GizmoNegativeZButton" Width="15" Height="15" Background="#304F82" Content="" Tag="NegativeZ" ToolTip="从 -Z 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
+
+                        <Button x:Name="GizmoPositiveXButton" Background="#E5484D" Content="X" Tag="PositiveX" ToolTip="从 +X 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
+                        <Button x:Name="GizmoPositiveYButton" Background="#2F9E64" Content="Y" Tag="PositiveY" ToolTip="从 +Y 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
+                        <Button x:Name="GizmoPositiveZButton" Background="#3973E6" Content="Z" Tag="PositiveZ" ToolTip="从 +Z 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
+                    </Canvas>
+                </Border>
 
                 <Border HorizontalAlignment="Left"
                         VerticalAlignment="Top"

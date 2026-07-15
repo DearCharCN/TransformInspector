@@ -2,9 +2,13 @@ namespace TransformInspector.Models;
 
 public sealed class AppConfig
 {
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
 
     public string ActiveInspectorTab { get; set; } = InspectorTabNames.Vector;
+
+    public double CameraYawRadians { get; set; } = 0.69;
+
+    public double CameraPitchRadians { get; set; } = 0.43;
 
     public string CoordinateSystem { get; set; } = CoordinateSystemNames.RightHanded;
 

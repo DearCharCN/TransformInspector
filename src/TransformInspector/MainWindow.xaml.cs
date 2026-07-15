@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using TransformInspector.Models;
 using TransformInspector.Rendering;
@@ -54,6 +55,8 @@ public partial class MainWindow : Window
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         _config = _configService.Load(out string? warning);
+        _cameraYaw = _config.CameraYawRadians;
+        _cameraPitch = _config.CameraPitchRadians;
         _direction = new Vector3D(_config.DirectionX, _config.DirectionY, _config.DirectionZ);
         if (_direction.LengthSquared < 1e-20)
         {
@@ -107,6 +110,7 @@ public partial class MainWindow : Window
         _saveTimer.Stop();
         StoreDirectionInConfig();
         StoreRotationInConfig();
+        StoreCameraInConfig();
         if (!_configService.TrySave(_config, out string? error) && !string.IsNullOrWhiteSpace(error))
         {
             MessageBox.Show(
@@ -338,7 +342,7 @@ public partial class MainWindow : Window
         if (_isCameraDragging)
         {
             Vector delta = currentPosition - _previousMousePosition;
-            _cameraYaw -= delta.X * 0.009;
+            _cameraYaw = Math.IEEERemainder(_cameraYaw - delta.X * 0.009, Math.Tau);
             _cameraPitch = Math.Clamp(_cameraPitch + delta.Y * 0.009, -1.45, 1.45);
             UpdateCamera();
             UpdateAxisLabels();
@@ -407,6 +411,7 @@ public partial class MainWindow : Window
 
     private void EndViewportDrag()
     {
+        bool cameraWasDragging = _isCameraDragging;
         _isCameraDragging = false;
         _isVectorDragging = false;
         _draggedRotationHandle = RotationHandleKind.None;
@@ -433,6 +438,12 @@ public partial class MainWindow : Window
             _hoveredRotationHandle = RotationHandleKind.None;
             RotationHandleVisual.Content = null;
             ViewportHost.Cursor = Cursors.Arrow;
+        }
+
+        if (cameraWasDragging)
+        {
+            StoreCameraInConfig();
+            ScheduleSave();
         }
     }
 
@@ -537,6 +548,130 @@ public partial class MainWindow : Window
         SceneCamera.Position = position;
         SceneCamera.LookDirection = new Point3D(0, 0, 0) - position;
         SceneCamera.UpDirection = new Vector3D(0, 1, 0);
+        UpdateOrientationGizmo();
+    }
+
+    private void OrientationGizmoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string direction })
+        {
+            return;
+        }
+
+        ResetViewportInteractions();
+        if (direction == "Default")
+        {
+            _cameraYaw = 0.69;
+            _cameraPitch = 0.43;
+            UpdateCamera();
+            UpdateAxisLabels();
+            StoreCameraInConfig();
+            ScheduleSave();
+            e.Handled = true;
+            return;
+        }
+
+        Vector3D logicalViewDirection = direction switch
+        {
+            "PositiveX" => new Vector3D(1, 0, 0),
+            "NegativeX" => new Vector3D(-1, 0, 0),
+            "PositiveY" => new Vector3D(0, 1, 0),
+            "NegativeY" => new Vector3D(0, -1, 0),
+            "PositiveZ" => new Vector3D(0, 0, 1),
+            "NegativeZ" => new Vector3D(0, 0, -1),
+            _ => new Vector3D(0, 0, 0)
+        };
+
+        if (logicalViewDirection.LengthSquared < 0.5)
+        {
+            return;
+        }
+
+        Vector3D worldViewDirection = LogicalToWorld(logicalViewDirection);
+        worldViewDirection.Normalize();
+        _cameraYaw = Math.Atan2(worldViewDirection.X, worldViewDirection.Z);
+        _cameraPitch = Math.Clamp(Math.Asin(worldViewDirection.Y), -1.45, 1.45);
+
+        UpdateCamera();
+        UpdateAxisLabels();
+        StoreCameraInConfig();
+        ScheduleSave();
+        e.Handled = true;
+    }
+
+    private void UpdateOrientationGizmo()
+    {
+        if (OrientationGizmoCanvas is null)
+        {
+            return;
+        }
+
+        GetCameraBasis(out Vector3D forward, out Vector3D right, out Vector3D up);
+        PositionOrientationGizmoAxis(
+            LogicalToWorld(new Vector3D(1, 0, 0)),
+            forward,
+            right,
+            up,
+            GizmoXAxisLine,
+            GizmoPositiveXButton,
+            GizmoNegativeXButton);
+        PositionOrientationGizmoAxis(
+            LogicalToWorld(new Vector3D(0, 1, 0)),
+            forward,
+            right,
+            up,
+            GizmoYAxisLine,
+            GizmoPositiveYButton,
+            GizmoNegativeYButton);
+        PositionOrientationGizmoAxis(
+            LogicalToWorld(new Vector3D(0, 0, 1)),
+            forward,
+            right,
+            up,
+            GizmoZAxisLine,
+            GizmoPositiveZButton,
+            GizmoNegativeZButton);
+    }
+
+    private static void PositionOrientationGizmoAxis(
+        Vector3D worldAxis,
+        Vector3D cameraForward,
+        Vector3D cameraRight,
+        Vector3D cameraUp,
+        Line line,
+        FrameworkElement positiveButton,
+        FrameworkElement negativeButton)
+    {
+        const double center = 54.0;
+        const double radius = 31.0;
+
+        worldAxis.Normalize();
+        double deltaX = Vector3D.DotProduct(worldAxis, cameraRight) * radius;
+        double deltaY = -Vector3D.DotProduct(worldAxis, cameraUp) * radius;
+        double positiveX = center + deltaX;
+        double positiveY = center + deltaY;
+        double negativeX = center - deltaX;
+        double negativeY = center - deltaY;
+
+        line.X1 = negativeX;
+        line.Y1 = negativeY;
+        line.X2 = positiveX;
+        line.Y2 = positiveY;
+
+        PositionGizmoButton(positiveButton, positiveX, positiveY);
+        PositionGizmoButton(negativeButton, negativeX, negativeY);
+
+        double positiveDepth = Vector3D.DotProduct(worldAxis, cameraForward);
+        positiveButton.Opacity = positiveDepth < 0.0 ? 1.0 : 0.72;
+        negativeButton.Opacity = positiveDepth > 0.0 ? 1.0 : 0.72;
+        Panel.SetZIndex(positiveButton, positiveDepth < 0.0 ? 3 : 1);
+        Panel.SetZIndex(negativeButton, positiveDepth > 0.0 ? 3 : 1);
+    }
+
+    private static void PositionGizmoButton(FrameworkElement button, double centerX, double centerY)
+    {
+        Canvas.SetLeft(button, centerX - button.Width * 0.5);
+        Canvas.SetTop(button, centerY - button.Height * 0.5);
     }
 
     private void BuildStaticScene()
@@ -562,6 +697,7 @@ public partial class MainWindow : Window
             10));
 
         SceneVisual.Content = scene;
+        UpdateOrientationGizmo();
     }
 
     private void AddGrid(Model3DGroup scene)
@@ -819,6 +955,12 @@ public partial class MainWindow : Window
         _config.DirectionZ = _direction.Z;
     }
 
+    private void StoreCameraInConfig()
+    {
+        _config.CameraYawRadians = _cameraYaw;
+        _config.CameraPitchRadians = _cameraPitch;
+    }
+
     private void ScheduleSave()
     {
         if (!_isInitialized)
@@ -835,6 +977,7 @@ public partial class MainWindow : Window
         _saveTimer.Stop();
         StoreDirectionInConfig();
         StoreRotationInConfig();
+        StoreCameraInConfig();
 
         if (_configService.TrySave(_config, out string? error))
         {
