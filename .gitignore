@@ -11,6 +11,7 @@
 **/bin/
 **/obj/
 publish/
+release/
 
 # Runtime-generated local configuration
 VectorInspector.config.json
