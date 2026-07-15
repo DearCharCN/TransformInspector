@@ -45,7 +45,9 @@ public partial class MainWindow : Window
     private bool _isVectorDragging;
     private bool _isVectorHandleHovered;
     private bool _isSynchronizingVectorInputs;
+    private bool _isSynchronizingEndpointEditor;
     private bool _isEndpointEditorPointerOver;
+    private bool _isEndpointEditorDirty;
     private EndpointEditorTarget _endpointEditorTarget;
     private Point _endpointEditorAnchor;
     private double _endpointEditorDistanceToPanel = double.PositiveInfinity;
@@ -67,12 +69,12 @@ public partial class MainWindow : Window
         _saveTimer.Tick += SaveTimer_Tick;
         _endpointEditorHideTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(360)
+            Interval = TimeSpan.FromMilliseconds(450)
         };
         _endpointEditorHideTimer.Tick += (_, _) =>
         {
             _endpointEditorHideTimer.Stop();
-            if (!_isEndpointEditorPointerOver)
+            if (!_isEndpointEditorPointerOver && !_isEndpointEditorDirty)
             {
                 HideEndpointEditor();
             }
@@ -415,9 +417,10 @@ public partial class MainWindow : Window
         }
 
         _isVectorHandleHovered = false;
-        VectorHandleVisual.Content = null;
         _hoveredRotationHandle = RotationHandleKind.None;
-        RotationHandleVisual.Content = null;
+        StartEndpointEditorHideDelay();
+        UpdateVectorHandleModel();
+        UpdateRotationHandleModel();
         ViewportHost.Cursor = Cursors.Arrow;
     }
 
@@ -873,12 +876,21 @@ public partial class MainWindow : Window
 
     private void PopulateEndpointEditor(Vector3D value)
     {
-        EndpointEditorXTextBox.Text = FormatInspectorComponent(value.X);
-        EndpointEditorYTextBox.Text = FormatInspectorComponent(value.Y);
-        EndpointEditorZTextBox.Text = FormatInspectorComponent(value.Z);
-        SetEndpointEditorInputValidity(EndpointEditorXTextBox, true);
-        SetEndpointEditorInputValidity(EndpointEditorYTextBox, true);
-        SetEndpointEditorInputValidity(EndpointEditorZTextBox, true);
+        _isSynchronizingEndpointEditor = true;
+        try
+        {
+            EndpointEditorXTextBox.Text = FormatInspectorComponent(value.X);
+            EndpointEditorYTextBox.Text = FormatInspectorComponent(value.Y);
+            EndpointEditorZTextBox.Text = FormatInspectorComponent(value.Z);
+            SetEndpointEditorInputValidity(EndpointEditorXTextBox, true);
+            SetEndpointEditorInputValidity(EndpointEditorYTextBox, true);
+            SetEndpointEditorInputValidity(EndpointEditorZTextBox, true);
+            _isEndpointEditorDirty = false;
+        }
+        finally
+        {
+            _isSynchronizingEndpointEditor = false;
+        }
     }
 
     private Vector3D GetEndpointEditorVector(EndpointEditorTarget target) => target switch
@@ -897,26 +909,46 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_isEndpointEditorDirty)
+        {
+            _endpointEditorHideTimer.Stop();
+            return;
+        }
+
         if (!IsPointerInsideEndpointEditorBridge(pointer))
         {
-            HideEndpointEditor();
+            StartEndpointEditorHideDelay();
             return;
         }
 
         double distanceToPanel = GetDistanceToEndpointEditor(pointer);
         if (distanceToPanel > _endpointEditorDistanceToPanel + 0.75)
         {
-            HideEndpointEditor();
+            StartEndpointEditorHideDelay();
             return;
         }
 
-        if (!_endpointEditorHideTimer.IsEnabled ||
-            distanceToPanel < _endpointEditorDistanceToPanel - 0.1)
+        StartEndpointEditorHideDelay(
+            restart: distanceToPanel < _endpointEditorDistanceToPanel - 0.1);
+        _endpointEditorDistanceToPanel = distanceToPanel;
+    }
+
+    private void StartEndpointEditorHideDelay(bool restart = false)
+    {
+        if (_endpointEditorTarget == EndpointEditorTarget.None || _isEndpointEditorDirty)
+        {
+            return;
+        }
+
+        if (restart)
         {
             _endpointEditorHideTimer.Stop();
+        }
+
+        if (!_endpointEditorHideTimer.IsEnabled)
+        {
             _endpointEditorHideTimer.Start();
         }
-        _endpointEditorDistanceToPanel = distanceToPanel;
     }
 
     private bool IsPointerInsideEndpointEditorBridge(Point pointer)
@@ -1043,6 +1075,7 @@ public partial class MainWindow : Window
         EndpointEditorPanel.Visibility = Visibility.Collapsed;
         _endpointEditorTarget = EndpointEditorTarget.None;
         _isEndpointEditorPointerOver = false;
+        _isEndpointEditorDirty = false;
         _endpointEditorDistanceToPanel = double.PositiveInfinity;
         SetEndpointEditorInputValidity(EndpointEditorXTextBox, true);
         SetEndpointEditorInputValidity(EndpointEditorYTextBox, true);
@@ -1162,11 +1195,56 @@ public partial class MainWindow : Window
     private void EndpointEditorPanel_MouseLeave(object sender, MouseEventArgs e)
     {
         _isEndpointEditorPointerOver = false;
-        HideEndpointEditor();
+        StartEndpointEditorHideDelay();
     }
 
     private void EndpointEditorPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
         e.Handled = true;
+
+    private void EndpointEditorTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isSynchronizingEndpointEditor ||
+            _endpointEditorTarget == EndpointEditorTarget.None ||
+            EndpointEditorPanel.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        _isEndpointEditorDirty = true;
+        _endpointEditorHideTimer.Stop();
+    }
+
+    private void InspectorPanel_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_endpointEditorTarget != EndpointEditorTarget.None)
+        {
+            HideEndpointEditor();
+        }
+    }
+
+    private void InspectorPanel_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_endpointEditorTarget != EndpointEditorTarget.None)
+        {
+            HideEndpointEditor();
+        }
+    }
+
+    private void InspectorPanel_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_endpointEditorTarget != EndpointEditorTarget.None)
+        {
+            HideEndpointEditor();
+        }
+    }
+
+    private void InspectorPanel_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_endpointEditorTarget != EndpointEditorTarget.None)
+        {
+            HideEndpointEditor();
+        }
+    }
 
     private void EndpointEditorTextBox_KeyDown(object sender, KeyEventArgs e)
     {

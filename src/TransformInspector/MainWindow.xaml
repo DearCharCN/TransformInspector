@@ -489,7 +489,14 @@
             <ColumnDefinition Width="*" MinWidth="500" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="#F4F6FA" BorderBrush="#D8DDE6" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0"
+                Background="#F4F6FA"
+                BorderBrush="#D8DDE6"
+                BorderThickness="0,0,1,0"
+                PreviewMouseDown="InspectorPanel_PreviewMouseDown"
+                PreviewGotKeyboardFocus="InspectorPanel_PreviewGotKeyboardFocus"
+                PreviewKeyDown="InspectorPanel_PreviewKeyDown"
+                PreviewMouseWheel="InspectorPanel_PreviewMouseWheel">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -1058,16 +1065,19 @@
                             <TextBox x:Name="EndpointEditorXTextBox"
                                      Width="48"
                                      Margin="5,0,9,0"
+                                     TextChanged="EndpointEditorTextBox_TextChanged"
                                      KeyDown="EndpointEditorTextBox_KeyDown" />
                             <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
                             <TextBox x:Name="EndpointEditorYTextBox"
                                      Width="48"
                                      Margin="5,0,9,0"
+                                     TextChanged="EndpointEditorTextBox_TextChanged"
                                      KeyDown="EndpointEditorTextBox_KeyDown" />
                             <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
                             <TextBox x:Name="EndpointEditorZTextBox"
                                      Width="48"
                                      Margin="5,0,10,0"
+                                     TextChanged="EndpointEditorTextBox_TextChanged"
                                      KeyDown="EndpointEditorTextBox_KeyDown" />
                             <Button x:Name="ApplyEndpointEditorButton"
                                     Style="{StaticResource EndpointEditorConfirmButtonStyle}"
