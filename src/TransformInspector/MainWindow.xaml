@@ -439,6 +439,37 @@
             </Setter>
         </Style>
 
+        <Style x:Key="EndpointEditorConfirmButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="#2F9E64" />
+            <Setter Property="BorderBrush" Value="#2F9E64" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ConfirmBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ConfirmBorder" Property="Background" Value="#36AD70" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ConfirmBorder" Property="Background" Value="#278454" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="MatrixCellButtonStyle" TargetType="Button">
             <Setter Property="Height" Value="38" />
             <Setter Property="Margin" Value="2" />
@@ -1000,6 +1031,54 @@
                         <Button x:Name="GizmoPositiveZButton" Background="#3973E6" Content="Z" Tag="PositiveZ" ToolTip="从 +Z 方向查看" Style="{StaticResource OrientationGizmoButtonStyle}" Click="OrientationGizmoButton_Click" />
                     </Canvas>
                 </Border>
+
+                <Canvas x:Name="EndpointEditorCanvas" Panel.ZIndex="20">
+                    <Border x:Name="EndpointEditorPanel"
+                            MinWidth="254"
+                            Padding="10"
+                            Background="#F7F9FC"
+                            BorderBrush="#B8C2D1"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Visibility="Collapsed"
+                            MouseEnter="EndpointEditorPanel_MouseEnter"
+                            MouseLeave="EndpointEditorPanel_MouseLeave"
+                            MouseLeftButtonDown="EndpointEditorPanel_MouseLeftButtonDown"
+                            LostKeyboardFocus="EndpointEditorPanel_LostKeyboardFocus">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="14" Opacity="0.24" ShadowDepth="3" Color="#050A14" />
+                        </Border.Effect>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="X" Foreground="#E5484D" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBox x:Name="EndpointEditorXTextBox"
+                                     Width="48"
+                                     Margin="5,0,9,0"
+                                     KeyDown="EndpointEditorTextBox_KeyDown" />
+                            <TextBlock Text="Y" Foreground="#2F9E64" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBox x:Name="EndpointEditorYTextBox"
+                                     Width="48"
+                                     Margin="5,0,9,0"
+                                     KeyDown="EndpointEditorTextBox_KeyDown" />
+                            <TextBlock Text="Z" Foreground="#3973E6" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBox x:Name="EndpointEditorZTextBox"
+                                     Width="48"
+                                     Margin="5,0,10,0"
+                                     KeyDown="EndpointEditorTextBox_KeyDown" />
+                            <Button x:Name="ApplyEndpointEditorButton"
+                                    Style="{StaticResource EndpointEditorConfirmButtonStyle}"
+                                    ToolTip="归一化并应用"
+                                    Click="ApplyEndpointEditorButton_Click">
+                                <Path Width="19"
+                                      Height="15"
+                                      Data="M 1,7 L 7,13 L 18,1"
+                                      Stroke="#FFFFFF"
+                                      StrokeThickness="3"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Canvas>
 
                 <Border HorizontalAlignment="Left"
                         VerticalAlignment="Top"

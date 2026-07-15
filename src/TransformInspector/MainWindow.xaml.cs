@@ -18,6 +18,15 @@ public partial class MainWindow : Window
 {
     private const double EndpointHitRadius = 22.0;
 
+    private enum EndpointEditorTarget
+    {
+        None,
+        Vector,
+        RotationStartEdge,
+        RotationEndEdge,
+        RotationAxis
+    }
+
     private static readonly Color XAxisColor = Color.FromRgb(229, 72, 77);
     private static readonly Color YAxisColor = Color.FromRgb(47, 158, 100);
     private static readonly Color ZAxisColor = Color.FromRgb(57, 115, 230);
@@ -27,6 +36,7 @@ public partial class MainWindow : Window
     private readonly ConfigService _configService = new();
     private readonly ObservableCollection<DisplayStrategyViewModel> _strategies = [];
     private readonly DispatcherTimer _saveTimer;
+    private readonly DispatcherTimer _endpointEditorHideTimer;
 
     private AppConfig _config = new();
     private Vector3D _direction = new(1, 0, 0);
@@ -35,6 +45,8 @@ public partial class MainWindow : Window
     private bool _isVectorDragging;
     private bool _isVectorHandleHovered;
     private bool _isSynchronizingVectorInputs;
+    private bool _isEndpointEditorPointerOver;
+    private EndpointEditorTarget _endpointEditorTarget;
     private Point _previousMousePosition;
     private double _cameraYaw = 0.69;
     private double _cameraPitch = 0.43;
@@ -51,6 +63,18 @@ public partial class MainWindow : Window
             Interval = TimeSpan.FromMilliseconds(450)
         };
         _saveTimer.Tick += SaveTimer_Tick;
+        _endpointEditorHideTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(420)
+        };
+        _endpointEditorHideTimer.Tick += (_, _) =>
+        {
+            _endpointEditorHideTimer.Stop();
+            if (!_isEndpointEditorPointerOver && !EndpointEditorPanel.IsKeyboardFocusWithin)
+            {
+                HideEndpointEditor();
+            }
+        };
         InitializeRotationFeature();
     }
 
@@ -299,11 +323,13 @@ public partial class MainWindow : Window
         }
         else if (!IsRotationMode && _isVectorHandleHovered)
         {
+            HideEndpointEditor();
             _isVectorDragging = true;
             ViewportHost.Cursor = Cursors.Hand;
         }
         else
         {
+            HideEndpointEditor();
             _isCameraDragging = true;
             _isVectorHandleHovered = false;
             VectorHandleVisual.Content = null;
@@ -401,6 +427,7 @@ public partial class MainWindow : Window
         }
 
         UpdateAxisLabels();
+        UpdateEndpointEditorPosition();
         if (IsRotationMode)
         {
             UpdateRotationHandleModel();
@@ -811,11 +838,341 @@ public partial class MainWindow : Window
         PositionAxisLabel(ZAxisLabel, LogicalToWorld(new Vector3D(0, 0, _axisLength * 1.08)));
     }
 
+    private void ShowEndpointEditor(EndpointEditorTarget target, Point endpoint)
+    {
+        if (target == EndpointEditorTarget.None)
+        {
+            return;
+        }
+
+        _endpointEditorHideTimer.Stop();
+        bool shouldPopulate =
+            _endpointEditorTarget != target ||
+            EndpointEditorPanel.Visibility != Visibility.Visible;
+        _endpointEditorTarget = target;
+        if (shouldPopulate)
+        {
+            PopulateEndpointEditor(GetEndpointEditorVector(target));
+            EndpointEditorPanel.ToolTip = target switch
+            {
+                EndpointEditorTarget.Vector => "编辑向量方向，确认时自动归一化",
+                EndpointEditorTarget.RotationStartEdge => "编辑扇形起始边方向，确认时自动归一化",
+                EndpointEditorTarget.RotationEndEdge => "编辑扇形结束边方向，确认时自动归一化",
+                EndpointEditorTarget.RotationAxis => "编辑旋转轴，确认时自动归一化",
+                _ => null
+            };
+        }
+
+        EndpointEditorPanel.Visibility = Visibility.Visible;
+        PositionEndpointEditor(endpoint);
+    }
+
+    private void PopulateEndpointEditor(Vector3D value)
+    {
+        EndpointEditorXTextBox.Text = FormatInspectorComponent(value.X);
+        EndpointEditorYTextBox.Text = FormatInspectorComponent(value.Y);
+        EndpointEditorZTextBox.Text = FormatInspectorComponent(value.Z);
+        SetEndpointEditorInputValidity(EndpointEditorXTextBox, true);
+        SetEndpointEditorInputValidity(EndpointEditorYTextBox, true);
+        SetEndpointEditorInputValidity(EndpointEditorZTextBox, true);
+    }
+
+    private Vector3D GetEndpointEditorVector(EndpointEditorTarget target) => target switch
+    {
+        EndpointEditorTarget.Vector => _direction,
+        EndpointEditorTarget.RotationStartEdge => _rotationStartDirection,
+        EndpointEditorTarget.RotationEndEdge => _rotationEndDirection,
+        EndpointEditorTarget.RotationAxis => _rotationAxis,
+        _ => new Vector3D()
+    };
+
+    private void ScheduleEndpointEditorHide()
+    {
+        if (_endpointEditorTarget == EndpointEditorTarget.None ||
+            _isEndpointEditorPointerOver ||
+            EndpointEditorPanel.IsKeyboardFocusWithin)
+        {
+            return;
+        }
+
+        _endpointEditorHideTimer.Stop();
+        _endpointEditorHideTimer.Start();
+    }
+
+    private void HideEndpointEditor()
+    {
+        _endpointEditorHideTimer.Stop();
+        EndpointEditorPanel.Visibility = Visibility.Collapsed;
+        _endpointEditorTarget = EndpointEditorTarget.None;
+        _isEndpointEditorPointerOver = false;
+        SetEndpointEditorInputValidity(EndpointEditorXTextBox, true);
+        SetEndpointEditorInputValidity(EndpointEditorYTextBox, true);
+        SetEndpointEditorInputValidity(EndpointEditorZTextBox, true);
+        UpdateVectorHandleModel();
+        UpdateRotationHandleModel();
+    }
+
+    private void PositionEndpointEditor(Point endpoint)
+    {
+        const double viewportPadding = 16.0;
+        const double endpointGap = EndpointHitRadius + 12.0;
+
+        EndpointEditorPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double editorWidth = Math.Max(EndpointEditorPanel.ActualWidth, EndpointEditorPanel.DesiredSize.Width);
+        double editorHeight = Math.Max(EndpointEditorPanel.ActualHeight, EndpointEditorPanel.DesiredSize.Height);
+        double viewportWidth = ViewportHost.ActualWidth;
+        double viewportHeight = ViewportHost.ActualHeight;
+        if (editorWidth <= 0.0 || editorHeight <= 0.0 ||
+            viewportWidth <= 0.0 || viewportHeight <= 0.0)
+        {
+            return;
+        }
+
+        Point[] candidates =
+        [
+            new Point(endpoint.X + endpointGap, endpoint.Y - editorHeight * 0.5),
+            new Point(endpoint.X - endpointGap - editorWidth, endpoint.Y - editorHeight * 0.5),
+            new Point(endpoint.X - editorWidth * 0.5, endpoint.Y + endpointGap),
+            new Point(endpoint.X - editorWidth * 0.5, endpoint.Y - endpointGap - editorHeight)
+        ];
+
+        Point selected = candidates[0];
+        bool found = false;
+        foreach (Point candidate in candidates)
+        {
+            if (candidate.X >= viewportPadding &&
+                candidate.Y >= viewportPadding &&
+                candidate.X + editorWidth <= viewportWidth - viewportPadding &&
+                candidate.Y + editorHeight <= viewportHeight - viewportPadding)
+            {
+                selected = candidate;
+                found = true;
+                break;
+            }
+        }
+
+        if (!found)
+        {
+            bool placeBelow = endpoint.Y <= viewportHeight * 0.5;
+            selected = placeBelow ? candidates[2] : candidates[3];
+            selected.X = Math.Clamp(
+                selected.X,
+                viewportPadding,
+                Math.Max(viewportPadding, viewportWidth - viewportPadding - editorWidth));
+            selected.Y = Math.Clamp(
+                selected.Y,
+                viewportPadding,
+                Math.Max(viewportPadding, viewportHeight - viewportPadding - editorHeight));
+        }
+
+        Canvas.SetLeft(EndpointEditorPanel, selected.X);
+        Canvas.SetTop(EndpointEditorPanel, selected.Y);
+    }
+
+    private void UpdateEndpointEditorPosition()
+    {
+        if (_endpointEditorTarget == EndpointEditorTarget.None ||
+            EndpointEditorPanel.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        if (TryGetEndpointEditorScreenPoint(_endpointEditorTarget, out Point endpoint))
+        {
+            PositionEndpointEditor(endpoint);
+        }
+        else
+        {
+            HideEndpointEditor();
+        }
+    }
+
+    private bool TryGetEndpointEditorScreenPoint(EndpointEditorTarget target, out Point endpoint)
+    {
+        if (target == EndpointEditorTarget.Vector)
+        {
+            return TryGetVectorEndpointScreen(out endpoint);
+        }
+
+        RotationHandleKind handle = target switch
+        {
+            EndpointEditorTarget.RotationStartEdge => RotationHandleKind.StartEdge,
+            EndpointEditorTarget.RotationEndEdge => RotationHandleKind.EndEdge,
+            EndpointEditorTarget.RotationAxis => RotationHandleKind.Axis,
+            _ => RotationHandleKind.None
+        };
+        if (handle == RotationHandleKind.None)
+        {
+            endpoint = default;
+            return false;
+        }
+
+        Vector3D logicalPoint = GetRotationHandleLogicalPoint(handle);
+        Vector3D worldPoint = LogicalToWorld(logicalPoint);
+        return TryProject(new Point3D(worldPoint.X, worldPoint.Y, worldPoint.Z), out endpoint);
+    }
+
+    private void EndpointEditorPanel_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _isEndpointEditorPointerOver = true;
+        _endpointEditorHideTimer.Stop();
+        UpdateVectorHandleModel();
+        UpdateRotationHandleModel();
+    }
+
+    private void EndpointEditorPanel_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _isEndpointEditorPointerOver = false;
+        ScheduleEndpointEditorHide();
+    }
+
+    private void EndpointEditorPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        e.Handled = true;
+
+    private void EndpointEditorPanel_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (!EndpointEditorPanel.IsKeyboardFocusWithin && !_isEndpointEditorPointerOver)
+            {
+                ScheduleEndpointEditorHide();
+            }
+        }));
+    }
+
+    private void EndpointEditorTextBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        ApplyEndpointEditor();
+        e.Handled = true;
+    }
+
+    private void ApplyEndpointEditorButton_Click(object sender, RoutedEventArgs e) =>
+        ApplyEndpointEditor();
+
+    private void ApplyEndpointEditor()
+    {
+        bool xIsValid = TryParseFinite(EndpointEditorXTextBox.Text, out double x);
+        bool yIsValid = TryParseFinite(EndpointEditorYTextBox.Text, out double y);
+        bool zIsValid = TryParseFinite(EndpointEditorZTextBox.Text, out double z);
+        SetEndpointEditorInputValidity(EndpointEditorXTextBox, xIsValid);
+        SetEndpointEditorInputValidity(EndpointEditorYTextBox, yIsValid);
+        SetEndpointEditorInputValidity(EndpointEditorZTextBox, zIsValid);
+        if (!xIsValid || !yIsValid || !zIsValid)
+        {
+            SetStatus("端点方向的 X、Y、Z 必须是有限数值。", isError: true);
+            return;
+        }
+
+        var normalized = new Vector3D(x, y, z);
+        if (normalized.LengthSquared < 1e-20 || !double.IsFinite(normalized.LengthSquared))
+        {
+            SetEndpointEditorInputValidity(EndpointEditorXTextBox, false);
+            SetEndpointEditorInputValidity(EndpointEditorYTextBox, false);
+            SetEndpointEditorInputValidity(EndpointEditorZTextBox, false);
+            SetStatus("端点方向不能是零向量。", isError: true);
+            return;
+        }
+        normalized.Normalize();
+
+        EndpointEditorTarget target = _endpointEditorTarget;
+        switch (target)
+        {
+            case EndpointEditorTarget.Vector:
+                _direction = normalized;
+                StoreDirectionInConfig();
+                UpdateVectorModel();
+                UpdateAllValues();
+                ScheduleSave();
+                break;
+
+            case EndpointEditorTarget.RotationStartEdge:
+            case EndpointEditorTarget.RotationEndEdge:
+            {
+                Vector3D projected = RotationMath.ProjectOntoPlane(normalized, _rotationAxis);
+                if (projected.LengthSquared < 1e-12)
+                {
+                    SetStatus("该方向与旋转轴平行，不能作为扇形边。", isError: true);
+                    return;
+                }
+                projected.Normalize();
+                if (target == EndpointEditorTarget.RotationStartEdge)
+                {
+                    _rotationStartDirection = projected;
+                }
+                else
+                {
+                    _rotationEndDirection = projected;
+                }
+                _rotationAngleDegrees = RotationMath.SignedAngleDegrees(
+                    _rotationStartDirection,
+                    _rotationEndDirection,
+                    _rotationAxis);
+                FinalizeRotationState(RotationInputSource.None);
+                break;
+            }
+
+            case EndpointEditorTarget.RotationAxis:
+            {
+                Vector3D projectedStart = RotationMath.ProjectOntoPlane(
+                    _rotationStartDirection,
+                    normalized);
+                Vector3D projectedEnd = RotationMath.ProjectOntoPlane(
+                    _rotationEndDirection,
+                    normalized);
+                if (projectedStart.LengthSquared < 1e-12 || projectedEnd.LengthSquared < 1e-12)
+                {
+                    projectedStart = RotationMath.FindPerpendicular(normalized);
+                    projectedEnd = RotationMath.Rotate(
+                        projectedStart,
+                        normalized,
+                        _rotationAngleDegrees);
+                }
+                projectedStart.Normalize();
+                projectedEnd.Normalize();
+                _rotationAxis = normalized;
+                _rotationAxisRaw = normalized;
+                _rotationAxisEditedSinceNormalization = false;
+                _rotationStartDirection = projectedStart;
+                _rotationEndDirection = projectedEnd;
+                _rotationAngleDegrees = RotationMath.SignedAngleDegrees(
+                    projectedStart,
+                    projectedEnd,
+                    normalized);
+                FinalizeRotationState(RotationInputSource.None);
+                break;
+            }
+
+            default:
+                return;
+        }
+
+        SetStatus("已归一化并更新端点方向");
+        HideEndpointEditor();
+    }
+
+    private static void SetEndpointEditorInputValidity(TextBox textBox, bool isValid)
+    {
+        if (isValid)
+        {
+            textBox.ClearValue(Control.BorderBrushProperty);
+        }
+        else
+        {
+            textBox.BorderBrush = new SolidColorBrush(Color.FromRgb(229, 72, 77));
+        }
+    }
+
     private void UpdateVectorHandleHover(Point pointer)
     {
         if (!TryGetVectorEndpointScreen(out Point endpoint))
         {
             _isVectorHandleHovered = false;
+            ScheduleEndpointEditorHide();
             VectorHandleVisual.Content = null;
             ViewportHost.Cursor = Cursors.SizeAll;
             return;
@@ -823,13 +1180,24 @@ public partial class MainWindow : Window
 
         Vector offset = pointer - endpoint;
         _isVectorHandleHovered = offset.Length <= EndpointHitRadius;
+        if (_isVectorHandleHovered)
+        {
+            ShowEndpointEditor(EndpointEditorTarget.Vector, endpoint);
+        }
+        else
+        {
+            ScheduleEndpointEditorHide();
+        }
         ViewportHost.Cursor = _isVectorHandleHovered ? Cursors.Hand : Cursors.SizeAll;
         UpdateVectorHandleModel();
     }
 
     private void UpdateVectorHandleModel()
     {
-        if (!_isVectorHandleHovered && !_isVectorDragging)
+        bool editorKeepsHandleVisible =
+            _endpointEditorTarget == EndpointEditorTarget.Vector &&
+            EndpointEditorPanel.Visibility == Visibility.Visible;
+        if (!_isVectorHandleHovered && !_isVectorDragging && !editorKeepsHandleVisible)
         {
             VectorHandleVisual.Content = null;
             return;

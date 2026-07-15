@@ -585,6 +585,7 @@ public partial class MainWindow
     {
         RotationHandleKind nearestHandle = RotationHandleKind.None;
         double nearestDistance = EndpointHitRadius;
+        Point nearestPoint = default;
 
         foreach (RotationHandleKind handle in new[]
                  {
@@ -605,10 +606,27 @@ public partial class MainWindow
             {
                 nearestDistance = distance;
                 nearestHandle = handle;
+                nearestPoint = projected;
             }
         }
 
         _hoveredRotationHandle = nearestHandle;
+        if (nearestHandle != RotationHandleKind.None)
+        {
+            ShowEndpointEditor(
+                nearestHandle switch
+                {
+                    RotationHandleKind.StartEdge => EndpointEditorTarget.RotationStartEdge,
+                    RotationHandleKind.EndEdge => EndpointEditorTarget.RotationEndEdge,
+                    RotationHandleKind.Axis => EndpointEditorTarget.RotationAxis,
+                    _ => EndpointEditorTarget.None
+                },
+                nearestPoint);
+        }
+        else
+        {
+            ScheduleEndpointEditorHide();
+        }
         ViewportHost.Cursor = nearestHandle == RotationHandleKind.None ? Cursors.SizeAll : Cursors.Hand;
         UpdateRotationHandleModel();
     }
@@ -618,6 +636,17 @@ public partial class MainWindow
         RotationHandleKind visibleHandle = _draggedRotationHandle != RotationHandleKind.None
             ? _draggedRotationHandle
             : _hoveredRotationHandle;
+        if (visibleHandle == RotationHandleKind.None &&
+            EndpointEditorPanel.Visibility == Visibility.Visible)
+        {
+            visibleHandle = _endpointEditorTarget switch
+            {
+                EndpointEditorTarget.RotationStartEdge => RotationHandleKind.StartEdge,
+                EndpointEditorTarget.RotationEndEdge => RotationHandleKind.EndEdge,
+                EndpointEditorTarget.RotationAxis => RotationHandleKind.Axis,
+                _ => RotationHandleKind.None
+            };
+        }
         if (!IsRotationMode || visibleHandle == RotationHandleKind.None)
         {
             RotationHandleVisual.Content = null;
@@ -644,6 +673,7 @@ public partial class MainWindow
 
     private void BeginRotationHandleDrag()
     {
+        HideEndpointEditor();
         _draggedRotationHandle = _hoveredRotationHandle;
         ViewportHost.Cursor = Cursors.Hand;
         UpdateRotationHandleModel();
@@ -782,6 +812,7 @@ public partial class MainWindow
         }
 
         ViewportHost.Focus();
+        HideEndpointEditor();
         _previousMousePosition = e.GetPosition(ViewportHost);
         Vector3D worldStart = MapPointerToArcball(_previousMousePosition);
         _rotationCreationStartDirection = WorldToLogical(worldStart);
@@ -860,6 +891,7 @@ public partial class MainWindow
             ViewportHost.ReleaseMouseCapture();
         }
         ViewportHost.Cursor = Cursors.Arrow;
+        HideEndpointEditor();
     }
 
     private static Vector3D NormalizeInRotationPlane(Vector3D direction, Vector3D axis)
