@@ -451,26 +451,22 @@ public partial class MainWindow : Window
 
     private void RotateDirectionFromPointer(Point previousPointer, Point currentPointer)
     {
-        Vector3D previousArcball = MapPointerToArcball(previousPointer);
-        Vector3D currentArcball = MapPointerToArcball(currentPointer);
-        Vector3D rotationAxis = Vector3D.CrossProduct(previousArcball, currentArcball);
-        double axisLength = rotationAxis.Length;
-        if (axisLength < 1e-8)
+        Vector3D candidate = RotateLogicalVectorByPointerDelta(
+            _direction,
+            previousPointer,
+            currentPointer);
+        if (TryGetOrthogonalViewLockedAxis(out Vector3D lockedAxis))
+        {
+            candidate = PreserveLockedAxisComponent(candidate, _direction, lockedAxis);
+        }
+
+        if (candidate.LengthSquared < 1e-20)
         {
             return;
         }
 
-        rotationAxis /= axisLength;
-        double dot = Math.Clamp(Vector3D.DotProduct(previousArcball, currentArcball), -1.0, 1.0);
-        double angleInDegrees = Math.Acos(dot) * 180.0 / Math.PI;
-        var rotation = new Quaternion(rotationAxis, angleInDegrees);
-        Matrix3D matrix = Matrix3D.Identity;
-        matrix.Rotate(rotation);
-
-        Vector3D worldDirection = LogicalToWorld(_direction);
-        worldDirection = matrix.Transform(worldDirection);
-        _direction = WorldToLogical(worldDirection);
-        _direction.Normalize();
+        candidate.Normalize();
+        _direction = candidate;
 
         StoreDirectionInConfig();
         UpdateVectorModel();
@@ -922,6 +918,64 @@ public partial class MainWindow : Window
         ActiveCoordinateSystem == CoordinateSystemNames.LeftHanded
             ? new Vector3D(world.X, world.Y, -world.Z)
             : world;
+
+    private bool TryGetOrthogonalViewLockedAxis(out Vector3D lockedAxis)
+    {
+        Vector3D worldForward = SceneCamera.LookDirection;
+        if (worldForward.LengthSquared < 1e-20)
+        {
+            lockedAxis = default;
+            return false;
+        }
+
+        worldForward.Normalize();
+        Vector3D logicalForward = WorldToLogical(worldForward);
+        logicalForward.Normalize();
+
+        double absoluteX = Math.Abs(logicalForward.X);
+        double absoluteY = Math.Abs(logicalForward.Y);
+        double absoluteZ = Math.Abs(logicalForward.Z);
+        double dominantComponent = Math.Max(absoluteX, Math.Max(absoluteY, absoluteZ));
+        if (dominantComponent < 0.98)
+        {
+            lockedAxis = default;
+            return false;
+        }
+
+        lockedAxis = dominantComponent == absoluteX
+            ? new Vector3D(1, 0, 0)
+            : dominantComponent == absoluteY
+                ? new Vector3D(0, 1, 0)
+                : new Vector3D(0, 0, 1);
+        return true;
+    }
+
+    private static Vector3D PreserveLockedAxisComponent(
+        Vector3D candidate,
+        Vector3D original,
+        Vector3D lockedAxis)
+    {
+        double originalLengthSquared = original.LengthSquared;
+        double lockedComponent = Vector3D.DotProduct(original, lockedAxis);
+        double planarLengthSquared = Math.Max(
+            0.0,
+            originalLengthSquared - lockedComponent * lockedComponent);
+        if (planarLengthSquared < 1e-20)
+        {
+            return original;
+        }
+
+        Vector3D candidateInViewPlane =
+            candidate - lockedAxis * Vector3D.DotProduct(candidate, lockedAxis);
+        if (candidateInViewPlane.LengthSquared < 1e-20)
+        {
+            candidateInViewPlane = original - lockedAxis * lockedComponent;
+        }
+
+        candidateInViewPlane.Normalize();
+        return lockedAxis * lockedComponent +
+               candidateInViewPlane * Math.Sqrt(planarLengthSquared);
+    }
 
     private void AddStrategyViewModel(DisplayStrategyConfig strategyConfig)
     {

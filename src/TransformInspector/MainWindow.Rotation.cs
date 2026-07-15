@@ -664,6 +664,14 @@ public partial class MainWindow
                     _rotationStartDirection,
                     previousPointer,
                     currentPointer);
+                if (TryGetOrthogonalViewLockedAxis(out Vector3D lockedAxis) &&
+                    Math.Abs(Vector3D.DotProduct(_rotationAxis, lockedAxis)) >= 0.995)
+                {
+                    candidate = PreserveLockedAxisComponent(
+                        candidate,
+                        _rotationStartDirection,
+                        lockedAxis);
+                }
                 Vector3D projected = RotationMath.ProjectOntoPlane(candidate, _rotationAxis);
                 if (projected.LengthSquared > 1e-12)
                 {
@@ -682,6 +690,14 @@ public partial class MainWindow
                     _rotationEndDirection,
                     previousPointer,
                     currentPointer);
+                if (TryGetOrthogonalViewLockedAxis(out Vector3D lockedAxis) &&
+                    Math.Abs(Vector3D.DotProduct(_rotationAxis, lockedAxis)) >= 0.995)
+                {
+                    candidate = PreserveLockedAxisComponent(
+                        candidate,
+                        _rotationEndDirection,
+                        lockedAxis);
+                }
                 Vector3D projected = RotationMath.ProjectOntoPlane(candidate, _rotationAxis);
                 if (projected.LengthSquared > 1e-12)
                 {
@@ -700,6 +716,13 @@ public partial class MainWindow
                     _rotationAxis,
                     previousPointer,
                     currentPointer);
+                if (TryGetOrthogonalViewLockedAxis(out Vector3D lockedAxis))
+                {
+                    newAxis = PreserveLockedAxisComponent(
+                        newAxis,
+                        _rotationAxis,
+                        lockedAxis);
+                }
                 newAxis.Normalize();
                 Vector3D projectedStart = RotationMath.ProjectOntoPlane(_rotationStartDirection, newAxis);
                 Vector3D projectedEnd = RotationMath.ProjectOntoPlane(_rotationEndDirection, newAxis);
