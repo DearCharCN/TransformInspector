@@ -51,7 +51,8 @@ public partial class MainWindow
     {
         None,
         Euler,
-        AxisAngle
+        AxisAngle,
+        AxisAngleRadians
     }
 
     private bool IsRotationMode => InspectorTabControl.SelectedIndex == 1;
@@ -205,11 +206,20 @@ public partial class MainWindow
         bool xValid = TryParseFinite(AxisXTextBox.Text, out double x);
         bool yValid = TryParseFinite(AxisYTextBox.Text, out double y);
         bool zValid = TryParseFinite(AxisZTextBox.Text, out double z);
-        bool angleValid = TryParseFinite(AxisAngleTextBox.Text, out double angle);
+        bool sourceIsRadians = sender == AxisRadianTextBox;
+        bool angleValid = sourceIsRadians
+            ? TryParseFinite(AxisRadianTextBox.Text, out double angleValue)
+            : TryParseFinite(AxisAngleTextBox.Text, out angleValue);
+        double angleDegrees = sourceIsRadians
+            ? angleValue * 180.0 / Math.PI
+            : angleValue;
+        angleValid = angleValid && double.IsFinite(angleDegrees);
         SetVectorComponentValidity(AxisXTextBox, xValid);
         SetVectorComponentValidity(AxisYTextBox, yValid);
         SetVectorComponentValidity(AxisZTextBox, zValid);
-        SetVectorComponentValidity(AxisAngleTextBox, angleValid);
+        SetVectorComponentValidity(
+            sourceIsRadians ? AxisRadianTextBox : AxisAngleTextBox,
+            angleValid);
 
         if (!xValid || !yValid || !zValid || !angleValid)
         {
@@ -233,12 +243,15 @@ public partial class MainWindow
         _rotationAxisRaw = rawAxis;
         _rotationAxis = rawAxis;
         _rotationAxis.Normalize();
-        _rotationAngleDegrees = angle;
+        _rotationAngleDegrees = angleDegrees;
         if (sender == AxisXTextBox || sender == AxisYTextBox || sender == AxisZTextBox)
         {
             _rotationAxisEditedSinceNormalization = true;
         }
-        FinalizeRotationState(RotationInputSource.AxisAngle);
+        FinalizeRotationState(
+            sourceIsRadians
+                ? RotationInputSource.AxisAngleRadians
+                : RotationInputSource.AxisAngle);
     }
 
     private void NormalizeAxisButton_Click(object sender, RoutedEventArgs e)
@@ -270,6 +283,7 @@ public partial class MainWindow
             "AxisY" => AxisYTextBox.Text,
             "AxisZ" => AxisZTextBox.Text,
             "AxisAngle" => AxisAngleTextBox.Text,
+            "AxisRadian" => AxisRadianTextBox.Text,
             "QuaternionX" => QuaternionXTextBox.Text,
             "QuaternionY" => QuaternionYTextBox.Text,
             "QuaternionZ" => QuaternionZTextBox.Text,
@@ -391,12 +405,25 @@ public partial class MainWindow
                 EulerZTextBox.Text = FormatRotationComponent(_rotationEulerDegrees.Z);
             }
 
-            if (inputSource != RotationInputSource.AxisAngle)
+            bool isAxisAngleInput =
+                inputSource == RotationInputSource.AxisAngle ||
+                inputSource == RotationInputSource.AxisAngleRadians;
+            if (!isAxisAngleInput)
             {
                 AxisXTextBox.Text = FormatRotationComponent(_rotationAxisRaw.X);
                 AxisYTextBox.Text = FormatRotationComponent(_rotationAxisRaw.Y);
                 AxisZTextBox.Text = FormatRotationComponent(_rotationAxisRaw.Z);
+            }
+
+            if (inputSource != RotationInputSource.AxisAngle)
+            {
                 AxisAngleTextBox.Text = FormatRotationComponent(_rotationAngleDegrees);
+            }
+
+            if (inputSource != RotationInputSource.AxisAngleRadians)
+            {
+                AxisRadianTextBox.Text = FormatRotationComponent(
+                    _rotationAngleDegrees * Math.PI / 180.0);
             }
 
             QuaternionXTextBox.Text = FormatRotationComponent(_rotationQuaternion.X);
@@ -411,6 +438,7 @@ public partial class MainWindow
             SetVectorComponentValidity(AxisYTextBox, true);
             SetVectorComponentValidity(AxisZTextBox, true);
             SetVectorComponentValidity(AxisAngleTextBox, true);
+            SetVectorComponentValidity(AxisRadianTextBox, true);
         }
         finally
         {

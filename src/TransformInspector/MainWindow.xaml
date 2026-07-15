@@ -784,11 +784,17 @@
                                                     <TextBox Grid.Column="1" x:Name="AxisZTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" />
                                                     <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisZ" Click="CopyRotationValueButton_Click" />
                                                 </Grid>
-                                                <Grid>
+                                                <Grid Margin="0,0,0,6">
                                                     <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
                                                     <TextBlock Text="Angle" Foreground="#7A4EB0" FontWeight="SemiBold" VerticalAlignment="Center" />
                                                     <TextBox Grid.Column="1" x:Name="AxisAngleTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" ToolTip="角度，单位为度" />
                                                     <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisAngle" Click="CopyRotationValueButton_Click" />
+                                                </Grid>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Radian" Foreground="#7A4EB0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" x:Name="AxisRadianTextBox" TextChanged="AxisAngleTextBox_TextChanged" KeyDown="NumericTextBox_KeyDown" ToolTip="角度，单位为弧度" />
+                                                    <Button Grid.Column="2" Margin="7,0,0,0" Content="复制" Tag="AxisRadian" Click="CopyRotationValueButton_Click" />
                                                 </Grid>
                                             </StackPanel>
                                         </Expander>
